@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "code-clone-detection"
+version = "0.1.0"
+description = "Reproducible experiment for semantic code-clone retrieval with Qdrant scalar quantization"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "qdrant-client>=1.17,<1.18",
+    "torch>=2.2",
+    "transformers>=4.44,<5",
+]
+
+[project.scripts]
+clonebench = "clonebench.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

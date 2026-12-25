@@ -1,0 +1,52 @@
+{
+  "model": "microsoft/codebert-base",
+  "qdrant_url": "http://localhost:6333",
+  "records": 823,
+  "embedding_dimension": 768,
+  "k": 10,
+  "identifier_normalization": false,
+  "vector_payload_estimate_bytes": {
+    "fp32": 2528256,
+    "int8": 632064
+  },
+  "configurations": {
+    "fp32": {
+      "recall_at_k": 0.944,
+      "median_ms": 18.49309999988691,
+      "p95_ms": 33.544479999932264,
+      "collection_ram_bytes": 33232,
+      "collection_disk_bytes": 174197843,
+      "collection_cached_bytes": 67468371,
+      "vector_component_resident_bytes": 67251005
+    },
+    "int8": {
+      "recall_at_k": 0.8626666666666666,
+      "median_ms": 17.080000000078144,
+      "p95_ms": 32.851700000060184,
+      "collection_ram_bytes": 668900,
+      "collection_disk_bytes": 142795394,
+      "collection_cached_bytes": 2797734,
+      "vector_component_resident_bytes": 3178851
+    }
+  },
+  "evaluation": {
+    "type": "explicit_pair_labels",
+    "total_pair_labels": 287,
+    "positive_pair_labels": 97,
+    "negative_pair_labels": 190,
+    "positive_pairs_only_in_recall": true,
+    "unlabeled_pairs_are_unknown": true
+  },
+  "comparison": {
+    "vector_component_resident_bytes_change_percent": -95.27315465397133,
+    "qdrant_collection_ram_reduction_percent": -1912.81896966779,
+    "recall_at_k_delta": -0.08133333333333337,
+    "median_latency_change_percent": -7.641228349045893,
+    "estimated_vector_payload_reduction_percent": 75.0
+  },
+  "notes": [
+    "FP32 vectors are stored in RAM; INT8 uses scalar quantization with original vectors on disk and quantized vectors always in RAM.",
+    "Qdrant collection RAM/disk values are server-reported estimates, not whole-process RSS.",
+    "Query latency includes local HTTP/client overhead."
+  ]
+}

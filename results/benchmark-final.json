@@ -1,0 +1,44 @@
+{
+  "model": "microsoft/codebert-base",
+  "qdrant_url": "http://localhost:6333",
+  "records": 500,
+  "embedding_dimension": 768,
+  "k": 10,
+  "identifier_normalization": false,
+  "vector_payload_estimate_bytes": {
+    "fp32": 1536000,
+    "int8": 384000
+  },
+  "configurations": {
+    "fp32": {
+      "recall_at_k": 0.21866666666666665,
+      "median_ms": 28.7809499998275,
+      "p95_ms": 33.8684549997879,
+      "collection_ram_bytes": 20248,
+      "collection_disk_bytes": 243419580,
+      "collection_cached_bytes": 101063100,
+      "vector_component_resident_bytes": 100863028
+    },
+    "int8": {
+      "recall_at_k": 0.1451111111111111,
+      "median_ms": 24.408799999946496,
+      "p95_ms": 33.03794499959167,
+      "collection_ram_bytes": 406528,
+      "collection_disk_bytes": 141537361,
+      "collection_cached_bytes": 1739905,
+      "vector_component_resident_bytes": 1930217
+    }
+  },
+  "comparison": {
+    "vector_component_resident_bytes_change_percent": -98.0862987773875,
+    "qdrant_collection_ram_reduction_percent": -1907.7439747135518,
+    "recall_at_k_delta": -0.07355555555555554,
+    "median_latency_change_percent": -15.191124684582016,
+    "estimated_vector_payload_reduction_percent": 75.0
+  },
+  "notes": [
+    "FP32 vectors are stored in RAM; INT8 uses scalar quantization with original vectors on disk and quantized vectors always in RAM.",
+    "Qdrant collection RAM/disk values are server-reported estimates, not whole-process RSS.",
+    "Query latency includes local HTTP/client overhead."
+  ]
+}
