@@ -28,7 +28,7 @@ class TestPrikazaPretrage(unittest.TestCase):
             redovi = tabela.insert.call_args_list
             self.assertEqual([red.kwargs["iid"] for red in redovi], ["0", "1", "2", "3"])
             self.assertEqual([red.kwargs["values"][1] for red in redovi],
-                             ["0.4000", "0.9000", "1.0123", "-0.1000"])
+                             ["40.00%", "90.00%", "101.23%", "-10.00%"])
             self.assertEqual([red.kwargs["tags"] for red in redovi],
                              [("par",), ("nepar",), ("par",), ("nepar",)])
         self.assertEqual([kandidat["score"] for kandidat in kandidati], [0.4, 0.9, 1.0123, -0.1])

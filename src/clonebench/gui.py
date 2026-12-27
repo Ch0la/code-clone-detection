@@ -110,6 +110,9 @@ class Demonstracija:
         ttk.Button(self.pretraga, text="Pretraži FP32 i INT8", style="Primarno.TButton", command=self._trazi).pack(anchor="w")
         self.sazetak = tk.StringVar(value="Rezultati pretrage će se pojaviti ispod.")
         ttk.Label(self.pretraga, textvariable=self.sazetak).pack(anchor="w", pady=(5, 0))
+        ttk.Label(self.pretraga, text="Skor je kosinus modela pomnožen sa 100, a ne procenat iste "
+                  "funkcionalnosti niti vjerovatnoća plagijata. Kandidati zahtijevaju pregled.",
+                  foreground=SIVA, wraplength=950).pack(anchor="w", pady=(0, 5))
         kolone = ttk.Frame(self.pretraga)
         kolone.pack(fill="both", expand=True)
         self.liste: dict[str, ttk.Treeview] = {}
@@ -123,7 +126,7 @@ class Demonstracija:
                                  height=7, style=f"{vrsta}.Treeview")
             tabela.tag_configure("par", background=POVRSINA)
             tabela.tag_configure("nepar", background="#edf3f9")
-            for ime, naslov, sirina in (("id", "ID", 220), ("score", "Sličnost", 120), ("source", "Izvor", 150)):
+            for ime, naslov, sirina in (("id", "ID", 220), ("score", "Skor sličnosti (%)", 150), ("source", "Izvor", 150)):
                 tabela.heading(ime, text=naslov)
                 tabela.column(ime, width=sirina)
             tabela.pack(fill="both", expand=True)
@@ -241,7 +244,7 @@ class Demonstracija:
             for indeks, kandidat in enumerate(rezultat[vrsta]["results"]):
                 ocena = kandidat["score"]
                 tabela.insert("", "end", iid=str(indeks), values=(kandidat["record_id"],
-                             f"{ocena:.4f}", kandidat["provenance"].get("source", "N/A")),
+                             f"{ocena * 100:.2f}%", kandidat["provenance"].get("source", "N/A")),
                              tags=("par" if indeks % 2 == 0 else "nepar",))
         self.sazetak.set(f"Preklapanje top rezultata: {rezultat['overlap']} | "
                          f"FP32 {rezultat['fp32']['latency_ms']:.1f} ms | "
