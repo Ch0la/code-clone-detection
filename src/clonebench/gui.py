@@ -11,6 +11,7 @@ from pathlib import Path
 from tkinter import messagebox, scrolledtext, ttk
 from typing import Any, Callable
 
+from .ast_rerank import rerangiraj
 from .benchmark import _qdrant_client, run_benchmark, save_result
 from .data import load_jsonl, load_pair_labels
 from .demo import (
@@ -25,8 +26,12 @@ TAMNA = "#10243d"
 PLAVA = "#2563a6"
 NARANDZASTA = "#b45309"
 ZELENA = "#166534"
-SIVA = "#64748b"
 KOD = "#f5f8fc"
+
+
+def _formatiraj_zavrsni(skor: float) -> str:
+    tekst = f"{skor * 100:.2f}%"
+    return ">60.00%" if skor > 0.60 and tekst == "60.00%" else tekst
 
 
 class Demonstracija:
@@ -104,37 +109,45 @@ class Demonstracija:
 
     def _napravi_pretragu(self) -> None:
         ttk.Label(self.pretraga, text="Unesite Python kod i pronađite kandidate:").pack(anchor="w")
-        self.unos = self._polje_koda(self.pretraga, height=6)
+        self.unos = self._polje_koda(self.pretraga, height=4)
         self.unos.pack(fill="x", pady=5)
         self.unos.insert("1.0", "def total(values):\n    return sum(values)\n")
         ttk.Button(self.pretraga, text="Pretraži FP32 i INT8", style="Primarno.TButton", command=self._trazi).pack(anchor="w")
-        self.sazetak = tk.StringVar(value="Rezultati pretrage će se pojaviti ispod.")
-        ttk.Label(self.pretraga, textvariable=self.sazetak).pack(anchor="w", pady=(5, 0))
-        ttk.Label(self.pretraga, text="Skor je kosinus modela pomnožen sa 100, a ne procenat iste "
-                  "funkcionalnosti niti vjerovatnoća plagijata. Kandidati zahtijevaju pregled.",
-                  foreground=SIVA, wraplength=950).pack(anchor="w", pady=(0, 5))
-        kolone = ttk.Frame(self.pretraga)
-        kolone.pack(fill="both", expand=True)
+        sadrzaj = ttk.Frame(self.pretraga)
+        sadrzaj.pack(fill="both", expand=True)
+        sadrzaj.columnconfigure(0, weight=1)
+        sadrzaj.rowconfigure(0, weight=1, uniform="rezultati")
+        sadrzaj.rowconfigure(2, weight=1, uniform="rezultati")
+        kolone = ttk.Frame(sadrzaj)
+        kolone.grid(row=0, column=0, sticky="nsew")
+        for indeks in range(2):
+            kolone.columnconfigure(indeks, weight=1, uniform="kolone")
+        kolone.rowconfigure(0, weight=1)
         self.liste: dict[str, ttk.Treeview] = {}
-        for vrsta in ("fp32", "int8"):
+        self.prazne_liste: dict[str, tk.StringVar] = {}
+        for indeks, vrsta in enumerate(("fp32", "int8")):
             okvir = ttk.Frame(kolone, padding=4)
-            okvir.pack(side="left", fill="both", expand=True, padx=4)
+            okvir.grid(row=0, column=indeks, sticky="nsew", padx=4)
             boja = PLAVA if vrsta == "fp32" else NARANDZASTA
             tk.Label(okvir, text=vrsta.upper(), bg=boja, fg="white", anchor="w",
                      padx=9, pady=5, font=("Segoe UI", 10, "bold")).pack(fill="x")
-            tabela = ttk.Treeview(okvir, columns=("id", "score", "source"), show="headings",
-                                 height=7, style=f"{vrsta}.Treeview")
+            tabela = ttk.Treeview(okvir, columns=("id", "final", "score", "source"), show="headings",
+                                 height=4, style=f"{vrsta}.Treeview")
             tabela.tag_configure("par", background=POVRSINA)
             tabela.tag_configure("nepar", background="#edf3f9")
-            for ime, naslov, sirina in (("id", "ID", 220), ("score", "Skor sličnosti (%)", 150), ("source", "Izvor", 150)):
+            for ime, naslov, sirina in (("id", "ID", 180), ("final", "Završni (%)", 105),
+                                       ("score", "Qdrant (%)", 130), ("source", "Izvor", 120)):
                 tabela.heading(ime, text=naslov)
                 tabela.column(ime, width=sirina)
+            prazno = tk.StringVar(value="")
+            ttk.Label(okvir, textvariable=prazno, wraplength=400).pack(side="bottom", anchor="w", fill="x")
+            self.prazne_liste[vrsta] = prazno
             tabela.pack(fill="both", expand=True)
             tabela.bind("<<TreeviewSelect>>", lambda dogadjaj, v=vrsta: self._detalji(v))
             self.liste[vrsta] = tabela
-        ttk.Label(self.pretraga, text="Izabrani kandidat i porijeklo:").pack(anchor="w")
-        self.detalj = self._polje_koda(self.pretraga, height=8)
-        self.detalj.pack(fill="both", expand=True)
+        ttk.Label(sadrzaj, text="Izabrani kandidat i porijeklo:").grid(row=1, column=0, sticky="w")
+        self.detalj = self._polje_koda(sadrzaj, height=8)
+        self.detalj.grid(row=2, column=0, sticky="nsew")
 
     def _napravi_preimenovanje(self) -> None:
         ttk.Label(self.preimenovanje, text="Izaberite zapis; identifikatori se preimenuju AST transformacijom.").pack(anchor="w")
@@ -177,8 +190,7 @@ class Demonstracija:
 
     def _napravi_benchmark(self) -> None:
         ttk.Label(self.benchmark, wraplength=950, text=(
-            "Benchmark koristi provjereni keš vektora i privremene Qdrant kolekcije. "
-            "Može trajati nekoliko minuta. Postojeći završni rezultati se ne mijenjaju."
+            "Benchmark koristi provjereni keš vektora i privremene Qdrant kolekcije."
         )).pack(anchor="w", pady=8)
         self.disk = tk.BooleanVar(value=False)
         ttk.Checkbutton(self.benchmark, text="Uključi FP32 na disku (dodatno poređenje)", variable=self.disk).pack(anchor="w")
@@ -225,7 +237,7 @@ class Demonstracija:
         vektor = self.model.encode([kod])[0]
         klijent = _qdrant_client(self.url)
         try:
-            return pretrazi(klijent, vektor)
+            return rerangiraj(kod, pretrazi(klijent, vektor))
         finally:
             klijent.close()
 
@@ -239,17 +251,27 @@ class Demonstracija:
 
     def _prikazi_pretragu(self, rezultat: dict[str, Any]) -> None:
         self.poslednji = rezultat
+        self.detalj.delete("1.0", "end")
         for vrsta, tabela in self.liste.items():
             tabela.delete(*tabela.get_children())
+            self.prazne_liste[vrsta].set(
+                "" if rezultat[vrsta]["results"] else "Nema kandidata sa završnim skorom iznad 60%."
+            )
             for indeks, kandidat in enumerate(rezultat[vrsta]["results"]):
                 ocena = kandidat["score"]
                 tabela.insert("", "end", iid=str(indeks), values=(kandidat["record_id"],
-                             f"{ocena * 100:.2f}%", kandidat["provenance"].get("source", "N/A")),
+                             _formatiraj_zavrsni(kandidat["final_score"]), f"{ocena * 100:.2f}%",
+                             kandidat["provenance"].get("source", "N/A")),
                              tags=("par" if indeks % 2 == 0 else "nepar",))
-        self.sazetak.set(f"Preklapanje top rezultata: {rezultat['overlap']} | "
-                         f"FP32 {rezultat['fp32']['latency_ms']:.1f} ms | "
-                         f"INT8 {rezultat['int8']['latency_ms']:.1f} ms (bez embeddinga)")
-        self._status("Pretraga završena — rezultati su kandidati, ne dokaz plagijata.", "uspjeh")
+        odbaceni = [
+            f"{vrsta.upper()} {stavka['record_id']}: {stavka['reason']}"
+            for vrsta in ("fp32", "int8") for stavka in rezultat[vrsta]["ast_rejected"]
+        ]
+        if odbaceni:
+            self._status("Pretraga završena — neki kandidati su odbijeni zbog AST greške.", "greska")
+            messagebox.showwarning("AST analiza — odbijeni kandidati", "\n".join(odbaceni))
+        else:
+            self._status("Pretraga završena.", "uspjeh")
 
     def _detalji(self, vrsta: str) -> None:
         izbor = self.liste[vrsta].selection()
@@ -258,6 +280,11 @@ class Demonstracija:
         kandidat = self.poslednji[vrsta]["results"][int(izbor[0])]
         self.detalj.delete("1.0", "end")
         self.detalj.insert("1.0", f"ID: {kandidat['record_id']}\nGrupa: {kandidat['clone_group']}\n"
+                           f"Završni: {_formatiraj_zavrsni(kandidat['final_score'])} | "
+                           f"Qdrant kosinus: {kandidat['score'] * 100:.2f}% | "
+                           f"Ograničeni kosinus za heuristiku: {kandidat['normalized_cosine'] * 100:.2f}% | "
+                           f"AST: {kandidat['ast_score'] * 100:.2f}%\n"
+                           f"AST komponente: {json.dumps(kandidat['ast_components'], ensure_ascii=False)}\n"
                            f"Porijeklo: {json.dumps(kandidat['provenance'], ensure_ascii=False)}\n\n"
                            f"{kandidat['code']}")
 
@@ -278,7 +305,7 @@ class Demonstracija:
             rangovi = []
             for vrsta in ("fp32", "int8"):
                 pozicija = rang_originala(rezultat, zapis.record_id, vrsta)
-                rang = str(pozicija) if pozicija is not None else "nije u top 10"
+                rang = str(pozicija) if pozicija is not None else "nije među prikazanim kandidatima"
                 rangovi.append(f"{vrsta.upper()}: {rang}")
             self.rang.set("Rang originala — " + " | ".join(rangovi))
             self._prikazi_pretragu(rezultat)
