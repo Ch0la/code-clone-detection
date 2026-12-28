@@ -1,28 +1,60 @@
 # Code Clone detekcija
 
-## Pokretanje
-1. Pokreni Docker Desktop.
-2. Otvori PowerShell u folderu projekta.
-3. Pokreni:
+## 1. Opis zadatka
+
+Cilj projekta je pronalaženje Python koda koji je sličan unesenom kodu, čak i kada se nazivi promjenljivih ili izgled koda razlikuju. Program prikazuje moguće kandidate za poređenje i omogućava pregled njihovog izvornog koda.
+
+## 2. Tehnologije i alati
+
+- **Python 3.10 ili noviji** i **Tkinter** za aplikaciju i grafički interfejs.
+- **CodeBERT**, pomoću biblioteka PyTorch i Transformers, za pretvaranje koda u vektore koji predstavljaju njegovo značenje.
+- **Qdrant** za čuvanje vektora i pronalaženje sličnih primjera.
+- **Docker Desktop** i Docker Compose za pokretanje Qdranta.
+- **FP32 i INT8** predstavljaju dva načina prikaza vektora: INT8 koristi manje precizne brojeve i može smanjiti potrebnu memoriju, ali rezultati pretrage mogu se razlikovati od FP32.
+
+## 3. Uputstvo za korištenje
+
+Potrebni su Git, Python 3.10 ili noviji s podrškom za Tkinter, Docker Desktop i internet veza za početno preuzimanje potrebnih komponenti.
+
+1. Preuzmi projekat i u PowerShellu otvori njegov direktorij:
+
+   ```powershell
+   git clone https://github.com/Ch0la/code-clone-detection.git
+   cd code-clone-detection
+   ```
+
+2. Napravi virtuelno okruženje i instaliraj zavisnosti:
+
+   ```powershell
+   py -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -e .
+   ```
+
+3. Pokreni Docker Desktop i sačekaj da bude spreman. Zatim iz direktorija projekta pokreni:
+
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\start-demo.ps1
    ```
 
-Skripta pokreće Qdrant, priprema pretragu i otvara GUI. Prvo pokretanje može potrajati dok se preuzmu potrebni model i podaci.
+Skripta pokreće Qdrant, priprema podatke za pretragu i otvara aplikaciju. Prvo pokretanje može trajati duže zbog preuzimanja Docker slike i modela te obrade podataka.
 
-## FP32 i INT8
-FP32 čuva vrijednosti vektora kao 32-bitne brojeve s pokretnim zarezom i daje precizniji prikaz.
+U aplikaciji su dostupne sljedeće kartice:
 
-INT8 ih kvantizuje u 8-bitne cijele brojeve, što može smanjiti memoriju potrebnu za vektore, ali poneki rezultat pretrage može biti drugačiji. Ovo poređenje se odnosi na vektore u Qdrantu, ne na ukupnu memoriju cijele aplikacije.
+- **Pretraga** — unesi ispravan Python kod i klikni „Pretraži FP32 i INT8“. Izborom kandidata možeš pogledati njegov kod i detalje.
+- **Demo preimenovanja** — izaberi primjer i klikni „Preimenuj i pretraži“ da vidiš kako pretraga reaguje na promijenjene nazive.
+- **Rezultati** — pregledaj ranije sačuvane rezultate poređenja.
+- **Ponovni benchmark** — pokreni novo poređenje FP32 i INT8 pretrage; po želji uključi i dodatno poređenje FP32 na disku.
 
-## Korištenje
-U kartici „Pretraga“ unesi ispravan Python kod i klikni „Pretraži FP32 i INT8“. Rezultati prikazuju pronađene primjere i skor za obje varijante Qdrant pretrage. Možeš otvoriti kod rezultata i uporediti ga sa svojim.
+## 4. Kako radi
 
-## Kako čitati skor
-Qdrant prvo vraća do 10 kandidata za svaku listu; lokalna Python AST analiza upoređuje samo njihov kod s upitom. FP32 i INT8 ostaju odvojeni. Izvorni Qdrant kosinus je prikazan nepromijenjen (pomnožen sa 100, pa INT8 može biti i iznad 100%).
+CodeBERT pretvara uneseni kod i primjere iz skupa podataka u vektore. Qdrant zatim u odvojenim FP32 i INT8 kolekcijama pronalazi kandidate čiji su vektori slični vektoru unesenog koda.
 
-Privatni prototip rangira po heuristici `0.55 * clamp(kosinus, 0, 1) + 0.45 * AST` i prikazuje samo vrijednosti strogo veće od 0.60, prije zaokruživanja prikaza; vrijednost neposredno iznad praga se prikazuje kao `>60.00%`. Samo za računanje završnog skora kosinus ispod 0 svodi se na 0, a iznad 1 na 1; detalji prikazuju i ograničeni i neizmijenjeni izvorni kosinus.
+Nakon pretrage program dodatno poredi strukturu vraćenih kandidata pomoću Python AST-a, koji predstavlja kod kroz njegove sastavne dijelove. Završni skor kombinuje sličnost koju vraća Qdrant i strukturnu sličnost; kandidati se ponovo rangiraju zasebno za FP32 i INT8. Ova dodatna provjera ne obuhvata primjere koje Qdrant nije vratio.
 
-Osnovni AST skor je ponderisani Dice koeficijent multiskupova: struktura čvorova i njihovih veza 30%, kontrolni tok 15%, operatori 25%, pozivi 15% i povratni izrazi 15%. Prazna osobina na obje strane daje 1. Kada postoje anotacije na odgovarajućim pozicijama s obje strane, AST je 90% osnovni skor i 10% udio sintaksno identičnih anotacija; inače se koristi samo osnovni skor. Porede se eksplicitne anotacije argumenata, povratnih vrijednosti i dodjela s vrijednošću, po redoslijedu funkcija i dodjela; tipovi se ne izvode, ne upoređuju se semantički niti se odsutne anotacije kažnjavaju. Samostalne anotacije bez dodjele se ignorišu. Imena korisničkih identifikatora se inače zanemaruju; za pozive se razlikuju ugrađene funkcije, a ostali pozivi po obliku. Literali povratnih izraza se porede doslovno. Sintaksno neispravan, prazan ili ne-tekstualan kod kandidata, kao i kod koji prekorači dubinu parsiranja, odbacuje se; ID i razlog se prikazuju bez prekida ostalih kandidata.
+Benchmark poredi konfiguracije Qdrant pretrage i njihove zahtjeve za memorijom; ne mjeri cijeli postupak pretrage sa dodatnim AST poređenjem. Poređenje FP32 i INT8 ne razlikuje se samo po preciznosti vektora nego i po načinu njihovog čuvanja.
 
-Težine su ručno odabrane, nisu naučene ni kalibrisane. CodeBERT samo generiše embeddinge; nije pairwise AST model. Završni skor nije vjerovatnoća plagijata niti procenat funkcionalne ekvivalencije. Različiti kodovi mogu dobiti visok skor, a klonovi biti propušteni, uključujući one koje Qdrant nije vratio. Potreban je ljudski pregled.
+## 5. Očekivani rezultati
+
+Nakon pretrage prikazuju se odvojene liste za FP32 i INT8, sa završnim skorom, Qdrant skorom i izvorom pronađenih primjera. Prikazuju se samo kandidati čiji je završni skor **strogo veći od 60%**; ako ih nema, program prikazuje odgovarajuću poruku. Izborom rezultata možeš pregledati kod i detalje kandidata.
+
+Skor je pomoć pri pronalaženju sličnog koda, a ne dokaz plagijata ili dokaz da dva programa rade isto. Rezultate je potrebno ručno pregledati.
